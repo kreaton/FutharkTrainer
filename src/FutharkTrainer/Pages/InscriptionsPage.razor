@@ -1,0 +1,20 @@
+@page "/inscriptions"
+@inject AppState State
+
+<PageTitle>Inscriptions · FutharkTrainer</PageTitle>
+
+<h1>Inscriptions</h1>
+<RowPicker />
+<p class="lead">Try to read each line first, then open it to see the letters, the meaning and where it was found.</p>
+
+<div class="stones">
+    @foreach (var item in Inscriptions.For(State.Row).OrderByDescending(i => i.IsPhrase))
+    {
+        <details @key="item" class="plank stone">
+            <summary><span class="@State.Row.CssClass">@State.Row.ToRunes(item.Text)</span></summary>
+            <p class="latin-letter">@item.Text</p>
+            <p class="meaning">“@item.English”</p>
+            <p class="source">@item.Source</p>
+        </details>
+    }
+</div>

@@ -1,0 +1,45 @@
+@page "/name"
+@inject AppState State
+@inject IJSRuntime JS
+
+<PageTitle>Your name in runes · FutharkTrainer</PageTitle>
+
+<h1>Your name in runes</h1>
+<RowPicker />
+
+<label class="name-field">Name
+    <input @bind="_name" @bind:event="oninput" maxlength="40" autocomplete="off" spellcheck="false" />
+</label>
+
+@{ var steps = NameCarver.Carve(State.Row, _name); }
+<div class="plank name-plank">
+    <div class="name-runes @State.Row.CssClass">@string.Concat(steps.Select(s => s.Runes))</div>
+</div>
+
+@if (steps.Count > 0)
+{
+    <div class="name-steps">
+        @foreach (var step in steps.Where(s => s.From != " "))
+        {
+            <div class="name-step"><span class="@State.Row.CssClass">@step.Runes</span><small>@step.From</small></div>
+        }
+    </div>
+    <button type="button" class="form-button" @onclick="Copy">@(_copied == Text(steps) ? "Copied" : "Copy the runes")</button>
+}
+<p class="lead">
+    Names are spelled by sound, so this is an approximation. Where a row lacks a sound, the nearest rune stands in, just as Viking Age carvers
+    wrote Gorm as <span class="rune-long">ᚴᚢᚱᛘ</span>, kurm. Doubled letters are cut once.
+</p>
+
+@code {
+    private string _name = "Astrid";
+    private string? _copied;
+
+    private static string Text(IEnumerable<NameCarver.Step> steps) => string.Concat(steps.Select(s => s.Runes));
+
+    private async Task Copy()
+    {
+        var text = Text(NameCarver.Carve(State.Row, _name));
+        if (await JS.InvokeAsync<bool>("futharkTrainer.copy", text)) _copied = text;
+    }
+}

@@ -1,0 +1,38 @@
+@inherits LayoutComponentBase
+@inject AppState State
+
+<header class="topbar">
+    <a class="brand" href=""><span class="rune-elder" aria-hidden="true">ᚠ</span>FutharkTrainer</a>
+    <nav class="nav">
+        <NavLink href="" Match="NavLinkMatch.All" class="nav-link">Train</NavLink>
+        <NavLink href="runes" class="nav-link">Runes</NavLink>
+        <NavLink href="inscriptions" class="nav-link">Inscriptions</NavLink>
+        <NavLink href="name" class="nav-link">Your name</NavLink>
+    </nav>
+</header>
+
+<main class="page">
+    @if (_ready)
+    {
+        @Body
+    }
+</main>
+
+<footer class="footer">
+    <p>
+        Rune names of the older row are reconstructions, and the memory pictures are teaching aids, not history. The rune poem lines are from the Old Norwegian poem.
+        Runes set in the BabelStone Runic fonts by Andrew West; text in Alegreya (Huerta Tipográfica) and Almendra (Ana Sanfelippo), all under the SIL Open Font License.
+    </p>
+    <p class="credits">Made with love 💛 <a href="https://github.com/kreaton" target="_blank" rel="noopener">(c) 2026 Per Hejndorf, Kreaton</a> · <a href="https://www.buymeacoffee.com/phejndorf" target="_blank" rel="noopener" class="coffee"><img src="bmc-logo.svg" alt="" />Buy me a coffee</a></p>
+    <div class="build">@BuildInfo.Display · <a href="https://github.com/kreaton/FutharkTrainer">GitHub</a></div>
+</footer>
+
+@code {
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await State.EnsureLoadedAsync();
+        _ready = true;
+    }
+}

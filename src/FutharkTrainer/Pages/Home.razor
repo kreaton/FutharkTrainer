@@ -1,0 +1,330 @@
+@page "/"
+@implements IAsyncDisposable
+@inject AppState State
+@inject IJSRuntime JS
+
+<PageTitle>FutharkTrainer · learn to read and carve runes</PageTitle>
+
+<RowPicker OnChanged="Restart" />
+
+<LongShip Row="Row" Lesson="_lesson" Latest="_latest">
+    <h1>@Row.Name</h1>
+    <p>@Progress</p>
+</LongShip>
+
+<div class="modes" role="group" aria-label="Exercise">
+    @foreach (var m in Enum.GetValues<TrainMode>())
+    {
+        <button type="button" class="mode @(m == Mode ? "on" : "")" aria-pressed="@(m == Mode ? "true" : "false")" @onclick="() => SetMode(m)">@m</button>
+    }
+</div>
+
+<section class="plank stage" aria-live="polite">
+    @if (Mode == TrainMode.Learn)
+    {
+        @if (_question.Kind == QuestionKind.Meet)
+        {
+            <div class="meet">
+                <div class="big-rune painted @Row.CssClass">@_question.Rune.Glyph</div>
+                <RuneFacts Rune="_question.Rune" />
+                <button type="button" class="primary" @onclick="MeetIt">Got it</button>
+            </div>
+        }
+        else
+        {
+            var naming = _question.Kind == QuestionKind.NameTheRune;
+            <p class="ask">@(naming ? "Which sound is this rune?" : "Which rune has this sound?")</p>
+            <div class="big-rune @(naming ? Row.CssClass : "latin-letter") @(_picked is null ? "" : "painted")">@(naming ? _question.Rune.Glyph : _question.Rune.Letter)</div>
+            <div class="choices">
+                @foreach (var (choice, i) in _question.Choices.Select((c, i) => (c, i)))
+                {
+                    <button @key="(_turn, choice)" type="button" class="choice @ChoiceClass(choice)" disabled="@(_picked is not null)" @onclick="() => Pick(choice)">
+                        <kbd>@(i + 1)</kbd>
+                        <span class="@(naming ? "latin-letter" : Row.CssClass)">@(naming ? choice.Letter : choice.Glyph)</span>
+                    </button>
+                }
+            </div>
+            <div class="verdict">
+                @if (_picked is { } picked)
+                {
+                    @if (picked == _question.Rune)
+                    {
+                        <p><strong>Yes.</strong> @_question.Rune.Name, @_question.Rune.Meaning.</p>
+                    }
+                    else
+                    {
+                        <p>
+                            <strong>Not quite.</strong> You picked <span class="@Row.CssClass">@picked.Glyph</span> @picked.Letter.
+                            This is <span class="@Row.CssClass">@_question.Rune.Glyph</span> @_question.Rune.Letter, @_question.Rune.Name. @_question.Rune.Hook
+                        </p>
+                        <button type="button" class="primary" @onclick="NextQuestion">Next</button>
+                    }
+                }
+            </div>
+        }
+    }
+    else
+    {
+        <div class="line-head">
+            <p class="ask">@(Mode == TrainMode.Read ? "Read the runes and type the letters." : "Carve this in runes.")</p>
+            <button type="button" class="quiet" @onclick="NextWord">Skip</button>
+        </div>
+
+        <div class="line @(Mode == TrainMode.Read ? Row.CssClass : "latin-letter") @(_word.IsPhrase ? "long-line" : "")">
+            @foreach (var (start, end) in _words)
+            {
+                <span class="word">
+                    @for (var i = start; i < end; i++)
+                    {
+                        <span class="ch @CharClass(i)">@(Mode == TrainMode.Read ? Row.ToRunes(_word.Text[i].ToString()) : _word.Text[i].ToString())</span>
+                    }
+                </span>
+                @if (end < _word.Text.Length)
+                {
+                    <span class="ch divider">@(Mode == TrainMode.Read ? "᛫" : " ")</span>
+                }
+            }
+        </div>
+        <div class="typed @(Mode == TrainMode.Read ? "latin-letter" : Row.CssClass)" aria-label="What you have written">
+            @(Mode == TrainMode.Read ? _word.Text[.._pos] : Row.ToRunes(_word.Text[.._pos]))@if (!_done)
+            {<span class="caret"></span>}
+        </div>
+
+        @if (_done)
+        {
+            <div class="result">
+                <p class="meaning">“@_word.English”</p>
+                <p class="source">@_word.Source</p>
+                <p>@Score</p>
+                <button type="button" class="primary" @onclick="NextWord">Next</button>
+            </div>
+        }
+    }
+</section>
+
+@if (Mode != TrainMode.Learn)
+{
+    <RuneKeyboard Row="Row" Runic="@(Mode == TrainMode.Carve)" Flash="_flash" FlashWrong="_flashWrong"
+                  Highlight="@(_hintShown && !_done ? _word.Text[_pos] : null)" OnLetter="Type" />
+    <div class="under-keys">
+        <button type="button" class="form-button" disabled="@(_done || _hintShown)" @onclick="Hint">Show me the next key</button>
+        @if (Mode == TrainMode.Read && Specials.Any())
+        {
+            <p>On a keyboard: @string.Join(", ", Specials.Select(s => $"Shift+{s.Key} for {s.Value}")).</p>
+        }
+    </div>
+}
+
+@code {
+    // Letters most keyboards lack are typed with Shift.
+    private static readonly Dictionary<char, char> ShiftKeys = new()
+    {
+        ['T'] = 'þ', ['D'] = 'ð', ['A'] = 'ą', ['R'] = 'ʀ', ['N'] = 'ŋ', ['I'] = 'ï', ['E'] = 'æ', ['O'] = 'ø',
+    };
+
+    private RuneRow Row => State.Row;
+    private TrainMode Mode => State.Saved.Mode;
+    private IEnumerable<KeyValuePair<char, char>> Specials => ShiftKeys.Where(s => Row.ByLetter(s.Value) is not null);
+
+    private readonly Random _rng = new();
+    private DotNetObjectReference<Home>? _self;
+    private Lesson _lesson = null!;
+    private Rune? _latest;
+
+    // Learn
+    private Question _question = null!;
+    private Rune? _picked;
+    private int _turn;
+
+    // Read and Carve
+    private Inscription _word = Inscriptions.All[0];
+    private List<(int Start, int End)> _words = [];
+    private bool[] _missed = [];
+    private int _pos, _errors, _hints;
+    private bool _done, _hintShown;
+    private char? _flash;
+    private bool _flashWrong;
+    private int _flashToken;
+
+    private string Progress
+    {
+        get
+        {
+            var n = _lesson.LearnedCount;
+            return n == Row.Runes.Count ? "Every shield is painted. You know the whole row."
+                : n == 0 ? "Learn a rune to paint its shield."
+                : $"{n} of {Row.Runes.Count} shields painted";
+        }
+    }
+
+    private string Score => (_errors, _hints) switch
+    {
+        (0, 0) => "Not a slip of the knife.",
+        _ => $"{_errors} {(_errors == 1 ? "slip" : "slips")}, {_hints} {(_hints == 1 ? "hint" : "hints")}.",
+    };
+
+    protected override void OnInitialized() => Restart();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _self = DotNetObjectReference.Create(this);
+        await JS.InvokeVoidAsync("futharkTrainer.attachKeys", _self);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("futharkTrainer.detachKeys"); } catch (JSDisconnectedException) { }
+        _self?.Dispose();
+    }
+
+    private void Restart()
+    {
+        _lesson = new(Row, State.StrengthOf(Row), _rng);
+        _latest = null;
+        NextQuestion();
+        NextWord();
+    }
+
+    private async Task SetMode(TrainMode mode)
+    {
+        State.Saved.Mode = mode;
+        Restart();
+        await State.SaveAsync();
+    }
+
+    // ---------- Learn ----------
+
+    private void NextQuestion()
+    {
+        _question = _lesson.Next();
+        _picked = null;
+        _turn++;
+    }
+
+    private async Task MeetIt()
+    {
+        _lesson.Meet(_question.Rune);
+        _latest = _question.Rune;
+        NextQuestion();
+        await State.SaveAsync();
+    }
+
+    private async Task Pick(Rune choice)
+    {
+        if (_picked is not null) return;
+        _picked = choice;
+        var right = choice == _question.Rune;
+        _lesson.Answer(_question.Rune, right);
+        _latest = _question.Rune;
+        await State.SaveAsync();
+        if (!right) return;
+
+        // A right answer moves on by itself, unless the learner already has.
+        var turn = _turn;
+        StateHasChanged();
+        await Task.Delay(1300);
+        if (turn == _turn && Mode == TrainMode.Learn) NextQuestion();
+    }
+
+    private string ChoiceClass(Rune choice) =>
+        _picked is null ? "" : choice == _question.Rune ? "right" : choice == _picked ? "wrong" : "faded";
+
+    // ---------- Read and Carve ----------
+
+    private void NextWord()
+    {
+        var all = Inscriptions.For(Row).ToList();
+        // With enough runes met, stay within them; otherwise anything goes.
+        var known = all.Where(w => w.Text.All(c => c == ' ' || _lesson.IsMet(Row.ByLetter(c)!))).ToList();
+        var pool = (known.Count >= 6 ? known : all).Where(w => w != _word).ToList();
+        _word = pool[_rng.Next(pool.Count)];
+        _words = SplitWords(_word.Text);
+        _missed = new bool[_word.Text.Length];
+        _pos = _errors = _hints = 0;
+        _done = _hintShown = false;
+        _flash = null;
+    }
+
+    private static List<(int, int)> SplitWords(string text)
+    {
+        var words = new List<(int, int)>();
+        var start = 0;
+        foreach (var word in text.Split(' '))
+        {
+            words.Add((start, start + word.Length));
+            start += word.Length + 1;
+        }
+        return words;
+    }
+
+    private void Type(char letter)
+    {
+        if (_done) return;
+        var right = letter == _word.Text[_pos];
+        if (right)
+        {
+            _pos++;
+            if (_pos < _word.Text.Length && _word.Text[_pos] == ' ') _pos++;
+            _hintShown = false;
+            _done = _pos >= _word.Text.Length;
+        }
+        else
+        {
+            _errors++;
+            _missed[_pos] = true;
+        }
+        _ = FlashKey(letter, !right);
+    }
+
+    private void Hint()
+    {
+        _hintShown = true;
+        _hints++;
+        _missed[_pos] = true;
+    }
+
+    private async Task FlashKey(char letter, bool wrong)
+    {
+        _flash = letter;
+        _flashWrong = wrong;
+        var token = ++_flashToken;
+        await Task.Delay(wrong ? 450 : 200);
+        if (token != _flashToken) return;
+        _flash = null;
+        StateHasChanged();
+    }
+
+    private string CharClass(int i) =>
+        i < _pos ? (_missed[i] ? "cut slipped" : "cut") : i == _pos && !_done ? "cur" : "";
+
+    // ---------- the physical keyboard ----------
+
+    [JSInvokable]
+    public async Task OnPhysicalKey(string key)
+    {
+        if (Mode == TrainMode.Learn)
+        {
+            if (key == "Enter")
+            {
+                if (_question.Kind == QuestionKind.Meet) await MeetIt();
+                else if (_picked is not null) NextQuestion();
+            }
+            else if (_question.Kind != QuestionKind.Meet && int.TryParse(key, out var n) && n >= 1 && n <= _question.Choices.Count)
+            {
+                await Pick(_question.Choices[n - 1]);
+            }
+        }
+        else if (key == "Enter")
+        {
+            if (_done) NextWord();
+        }
+        else if (Mode == TrainMode.Read && key.Length == 1)
+        {
+            // Typing letters would give the answer away in Carve, so there only the rune keys count.
+            var c = ShiftKeys.TryGetValue(key[0], out var special) && Row.ByLetter(special) is not null ? special : char.ToLowerInvariant(key[0]);
+            if (Row.ByLetter(c) is not null) Type(c);
+        }
+        StateHasChanged();
+    }
+}

@@ -1,0 +1,15 @@
+@* What there is to know about one rune. *@
+<div class="facts">
+    <p class="facts-name"><b class="latin-letter">@Rune.Letter</b> <span>@Rune.Name</span></p>
+    <p class="facts-meaning">@Rune.Meaning</p>
+    <p>Sound: @Rune.Sounds</p>
+    <p>@Rune.Hook</p>
+    @if (Rune.Poem.Length > 0)
+    {
+        <p class="poem"><i lang="non">@Rune.Poem</i><br />@Rune.PoemEnglish.</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Rune Rune { get; set; } = null!;
+}

@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/FutharkTrainer/FutharkTrainer.csproj" />
+  <Project Path="tests/FutharkTrainer.Tests/FutharkTrainer.Tests.csproj" />
+</Solution>

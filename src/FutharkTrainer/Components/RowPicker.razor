@@ -1,0 +1,38 @@
+@* Older, later or medieval; the later runes come in two forms. Each board shows the first six runes, which spell the row's name. *@
+@inject AppState State
+
+<div class="rows" role="group" aria-label="Rune row">
+    @foreach (var (label, row, on) in Boards)
+    {
+        <button type="button" class="board-button @(on ? "on" : "")" aria-pressed="@(on ? "true" : "false")" @onclick="() => Pick(row.Id)">
+            <span class="board-name">@label</span>
+            <span class="board-runes @row.CssClass" aria-hidden="true">@string.Concat(row.Runes.Where(r => "fuþaąork".Contains(r.Letter)).Take(6).Select(r => r.Glyph))</span>
+            <small>@row.Era</small>
+        </button>
+    }
+</div>
+@if (State.Row.Id is "long" or "short")
+{
+    <div class="forms" role="group" aria-label="Form of the later runes">
+        <button type="button" class="form-button @(State.Row.Id == "long" ? "on" : "")" aria-pressed="@(State.Row.Id == "long" ? "true" : "false")" @onclick='() => Pick("long")'>Long-branch, Danish</button>
+        <button type="button" class="form-button @(State.Row.Id == "short" ? "on" : "")" aria-pressed="@(State.Row.Id == "short" ? "true" : "false")" @onclick='() => Pick("short")'>Short-twig, Swedish and Norwegian</button>
+    </div>
+}
+
+@code {
+    [Parameter] public EventCallback OnChanged { get; set; }
+
+    private IEnumerable<(string Label, RuneRow Row, bool On)> Boards =>
+    [
+        ("Older", RuneRows.Get("elder"), State.Row.Id == "elder"),
+        ("Later", RuneRows.Get(State.Saved.Younger), State.Row.Id is "long" or "short"),
+        ("Medieval", RuneRows.Get("medieval"), State.Row.Id == "medieval"),
+    ];
+
+    private async Task Pick(string id)
+    {
+        if (id == State.Row.Id) return;
+        await State.SetRowAsync(id);
+        await OnChanged.InvokeAsync();
+    }
+}

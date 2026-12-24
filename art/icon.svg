@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- A Gokstad-yellow shield with the first rune, fehu, on tarred strakes. Everything sits inside the maskable safe zone. -->
+  <rect width="1024" height="1024" fill="#2f1f14"/>
+  <g fill="#1a100a"><rect y="250" width="1024" height="14"/><rect y="506" width="1024" height="14"/><rect y="762" width="1024" height="14"/></g>
+  <g fill="#4a3322"><rect y="243" width="1024" height="7"/><rect y="499" width="1024" height="7"/><rect y="755" width="1024" height="7"/></g>
+  <circle cx="512" cy="526" r="394" fill="#120a05"/>
+  <circle cx="512" cy="512" r="390" fill="#8f1f0d"/>
+  <circle cx="512" cy="512" r="348" fill="#dda52f"/>
+  <g stroke="#b57f1b" stroke-width="7"><path d="M336 212V812M424 175V849M600 175V849M688 212V812M512 164V860"/></g>
+  <path d="M436 250V778M436 510Q590 470 632 284M436 640Q700 590 742 384" fill="none" stroke="#2a150a" stroke-width="74" stroke-linecap="butt" stroke-linejoin="miter"/>
+</svg>

@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "FutharkTrainer",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/FutharkTrainer", "--launch-profile", "http", "--no-launch-browser"],
+      "port": 5153
+    }
+  ]
+}

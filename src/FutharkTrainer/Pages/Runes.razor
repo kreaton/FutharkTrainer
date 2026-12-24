@@ -1,0 +1,53 @@
+@page "/runes"
+@inject AppState State
+
+<PageTitle>Runes · FutharkTrainer</PageTitle>
+
+<h1>The rune row</h1>
+<RowPicker OnChanged="() => _open = Row.Runes[0]" />
+<p class="lead">@Row.Description</p>
+<p><a href="print/@Row.Id" target="_blank" rel="noopener">Printable sheet of this row</a></p>
+
+<div class="rune-study">
+    <div class="plank rune-grid">
+        @foreach (var rune in Row.Runes)
+        {
+            <button @key="rune" type="button" class="rune-cell @(rune == _open ? "on" : "")" aria-pressed="@(rune == _open ? "true" : "false")" @onclick="() => _open = rune">
+                <span class="@Row.CssClass">@rune.Glyph</span>
+                <small class="latin-letter">@rune.Letter</small>
+            </button>
+        }
+    </div>
+    <aside class="plank rune-detail" aria-live="polite">
+        <div class="big-rune painted @Row.CssClass">@_open.Glyph</div>
+        <RuneFacts Rune="_open" />
+    </aside>
+</div>
+
+<h2>One sound through the ages</h2>
+<p class="lead">How each rune changed shape from the older row to the medieval one. An empty space means that the row had no rune of its own for the sound.</p>
+<div class="plank table-plank">
+    <table class="ages">
+        <thead><tr><th></th>@foreach (var row in RuneRows.All) { <th>@row.ShortName</th> }</tr></thead>
+        <tbody>
+            @foreach (var letter in Letters)
+            {
+                <tr>
+                    <th class="latin-letter">@letter</th>
+                    @foreach (var row in RuneRows.All)
+                    {
+                        <td class="@row.CssClass">@row.ByLetter(letter)?.Glyph</td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private Rune _open = RuneRows.All[0].Runes[0];
+    private RuneRow Row => State.Row;
+    private static readonly char[] Letters = RuneRows.All.SelectMany(r => r.Runes).Select(r => r.Letter).Distinct().ToArray();
+
+    protected override void OnInitialized() => _open = Row.Runes[0];
+}

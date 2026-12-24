@@ -1,0 +1,35 @@
+@page "/print/{RowId}"
+@layout PrintLayout
+@inject IJSRuntime JS
+
+<PageTitle>@_row.Name · FutharkTrainer</PageTitle>
+
+<div class="print-toolbar">
+    <a href="runes">Back to the runes</a>
+    <button type="button" class="primary" @onclick="Print">Print</button>
+    <span>A4 portrait</span>
+</div>
+
+<article class="sheet">
+    <h1>@_row.Name</h1>
+    <p>@_row.Era. @_row.Description</p>
+    <div class="sheet-grid">
+        @foreach (var rune in _row.Runes)
+        {
+            <div class="sheet-cell">
+                <span class="@_row.CssClass">@rune.Glyph</span>
+                <div><b>@rune.Letter</b> @rune.Name<small>@rune.Meaning</small></div>
+            </div>
+        }
+    </div>
+    <footer>FutharkTrainer · kreaton.github.io/FutharkTrainer</footer>
+</article>
+
+@code {
+    [Parameter] public string RowId { get; set; } = "elder";
+    private RuneRow _row = RuneRows.All[0];
+
+    protected override void OnParametersSet() => _row = RuneRows.Get(RowId);
+
+    private async Task Print() => await JS.InvokeVoidAsync("futharkTrainer.printWhenReady");
+}

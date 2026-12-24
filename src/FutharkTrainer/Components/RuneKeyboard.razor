@@ -1,0 +1,34 @@
+@* The keys for Read (Latin letters) and Carve (runes, in the order of the row). Only letters the row has are shown. *@
+
+<div class="keyboard @(Runic ? "runic" : "latin")" role="group" aria-label="@(Runic ? "Rune keys" : "Letter keys")">
+    @foreach (var line in Lines)
+    {
+        <div class="kb-row">
+            @foreach (var rune in line)
+            {
+                <button @key="rune" type="button" class="key @KeyClass(rune.Letter)" @onclick="() => OnLetter.InvokeAsync(rune.Letter)"
+                        aria-label="@(Runic ? "Rune " + rune.Name : rune.Letter.ToString())">
+                    <span class="@(Runic ? Row.CssClass : "")">@(Runic ? rune.Glyph : rune.Letter)</span>
+                </button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RuneRow Row { get; set; } = null!;
+    [Parameter] public bool Runic { get; set; }
+    [Parameter] public char? Flash { get; set; }
+    [Parameter] public bool FlashWrong { get; set; }
+    [Parameter] public char? Highlight { get; set; }
+    [Parameter] public EventCallback<char> OnLetter { get; set; }
+
+    private static readonly string[] Qwerty = ["qwertyuiop", "asdfghjklæø", "zxcvbnm", "þðąŋïʀ"];
+
+    private IEnumerable<IEnumerable<Rune>> Lines => Runic
+        ? Row.Runes.Chunk(Row.Runes.Count > 24 ? 9 : 8)
+        : Qwerty.Select(line => line.Select(Row.ByLetter).OfType<Rune>()).Where(line => line.Any());
+
+    private string KeyClass(char c) =>
+        (Flash == c ? (FlashWrong ? "flash-bad" : "flash-ok") : "") + (Highlight == c ? " hint" : "");
+}
